@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Maqueta 3D – Filtro ISUVENT ISU-PTE-LP/60 · Sala de tableros CG170-20</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#1d2228;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#e8edf2}
+  #c{position:fixed;inset:0;display:block;cursor:grab}
+  #c:active{cursor:grabbing}
+  .panel{position:fixed;background:rgba(20,25,31,.9);border:1px solid #39434e;border-radius:10px;padding:12px 14px;font-size:12.5px;line-height:1.45;backdrop-filter:blur(4px)}
+  #info{top:12px;left:12px;width:300px;max-height:calc(100% - 24px);overflow:auto}
+  #info h1{font-size:14px;margin:0 0 4px}
+  #info h2{font-size:12px;margin:12px 0 4px;color:#9fb3c8;text-transform:uppercase;letter-spacing:.05em}
+  #info p{margin:3px 0}
+  .row{display:flex;align-items:center;gap:8px;margin:4px 0}
+  .row label{width:74px;color:#b8c4d0}
+  .row input[type=range]{flex:1}
+  .row output{width:52px;text-align:right;font-variant-numeric:tabular-nums}
+  .chk{display:flex;gap:6px;align-items:center;margin:3px 0;cursor:pointer}
+  button{background:#2b3540;color:#e8edf2;border:1px solid #45515e;border-radius:6px;padding:5px 9px;font-size:12px;cursor:pointer}
+  button:hover{background:#36424f}
+  .btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+  #status{margin-top:6px;padding:7px 9px;border-radius:6px;font-weight:600}
+  .ok{background:#1f4d33;color:#c9f5d9}
+  .warn{background:#5a4613;color:#ffe9a8}
+  .err{background:#5c2222;color:#ffd0d0}
+  #legend{right:12px;bottom:12px;width:230px}
+  .sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-2px}
+  #help{right:12px;top:12px;font-size:11.5px;color:#b8c4d0}
+  small{color:#8fa0b1}
+  @media (max-width:700px){#info{width:auto;right:12px;max-height:45%}#legend,#help{display:none}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="info" class="panel">
+  <h1>Filtro ISUVENT ISU-PTE-LP/60 · 450 m³/h</h1>
+  <p><small>Motogenerador CAT CG170-20 · sala de tableros (HAS + AGS)</small></p>
+
+  <h2>Alternativa 1 · ocupar el mínimo espacio</h2>
+  <p>Filtro en el rincón del fondo, pegado al muro posterior y junto al frente del HAS,
+     <b>girado +20°</b>. Así la boquilla superior (20 cm) apunta al HAS, la cañería inferior derecha
+     queda fuera del barrido de la puerta interior y el cuerpo no invade el pasillo.</p>
+
+  <h2>Posición del filtro (eje del equipo)</h2>
+  <div class="row"><label>X (desde muro HAS)</label><input id="sx" type="range" min="0.3" max="2.0" step="0.01"><output id="ox"></output></div>
+  <div class="row"><label>Z (desde muro frontal)</label><input id="sz" type="range" min="0.3" max="2.4" step="0.01"><output id="oz"></output></div>
+  <div class="row"><label>Giro</label><input id="sr" type="range" min="-180" max="180" step="5"><output id="or"></output></div>
+  <div class="btns"><button id="bProp">Restaurar propuesta</button><button id="bCur">Ver posición actual</button></div>
+  <div id="status"></div>
+  <div id="metrics" style="margin-top:6px"></div>
+
+  <h2>Capas</h2>
+  <label class="chk"><input type="checkbox" id="cSwing" checked>Barridos de puertas</label>
+  <label class="chk"><input type="checkbox" id="cDuct" checked>Ductos de presurización (referencial)</label>
+  <label class="chk"><input type="checkbox" id="cGhost" checked>Posición actual (fantasma)</label>
+  <label class="chk"><input type="checkbox" id="cLabels" checked>Etiquetas y cotas</label>
+  <label class="chk"><input type="checkbox" id="cWalls" checked>Muros</label>
+
+  <h2>Vista</h2>
+  <div class="btns"><button id="vTop">Planta (arriba)</button><button id="vIso">Isométrica</button><button id="vDoor">Desde puerta principal</button></div>
+
+  <h2>Supuestos de medidas</h2>
+  <p><small>Sala interior ≈ 2,30 × 2,70 m, alto 2,55 m (plano CG170-20 + croquis).
+  HAS: 4 puertas × 0,60 m, alto 2,0 m, prof. ≈ 0,60 m. Pasillo frente al HAS: 1,70 m.
+  AGS: 0,80 × 0,37 m, alto 1,40 m. Puerta interior: 0,87 × 2,0 m, 0,55 m después del AGS.
+  Filtro: Ø 0,60 m, alto 1,80 m, Ø 0,70 m con placa; boquilla 20 cm; cañerías inferiores 15 cm.
+  Verificar en terreno antes de fabricar soportes o ductos.</small></p>
+</div>
+
+<div id="help" class="panel">
+  🖱️ Arrastrar: girar · Rueda: zoom · Botón derecho / Shift+arrastrar: desplazar<br>
+  📱 1 dedo: girar · 2 dedos: zoom y desplazar
+</div>
+
+<div id="legend" class="panel">
+  <div><span class="sw" style="background:#1e7fd6"></span>Filtro ISUVENT (propuesta)</div>
+  <div><span class="sw" style="background:#9aa7b4;opacity:.6"></span>Filtro – posición actual aprox.</div>
+  <div><span class="sw" style="background:#c9cfd6"></span>Tablero HAS (4 puertas)</div>
+  <div><span class="sw" style="background:#b8c0c9"></span>Tablero AGS</div>
+  <div><span class="sw" style="background:#f2b233"></span>Barrido de puertas</div>
+  <div><span class="sw" style="background:#36c27a"></span>Ductos de aire filtrado</div>
+  <div><span class="sw" style="background:#e0443e"></span>Interferencia</div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+'use strict';
+if(!window.THREE){document.body.insertAdjacentHTML('beforeend','<div class="panel" style="top:40%;left:50%;transform:translate(-50%,-50%)">No se pudo cargar Three.js r128 (sin conexión al CDN).</div>');return;}
+
+/* ================= MEDIDAS (m) — coordenadas de planta =================
+   x: 0 = muro donde se apoya el HAS  →  2.30 = muro con AGS y puerta interior
+   z: 0 = muro frontal (puerta principal) → 2.70 = muro del fondo            */
+const W=2.30, L=2.70, H=2.55;
+const HAS={x0:0,x1:0.60,z0:0.10,z1:2.50,h:2.0,doors:4};
+const AGS={x0:W-0.37,x1:W,z0:0.15,z1:0.95,h:1.40};
+const IDOOR={z0:1.50,z1:2.37,w:0.87,h:2.0,hinge:[W,2.37]}; // puerta interior a sala motor, abre hacia adentro
+const MDOOR={x0:0.65,x1:1.52};                               // puerta principal, abre hacia afuera
+const PROP={x:1.11,z:2.36,rot:20};
+const CUR ={x:0.97,z:2.36,rot:0};
+const GAP=0.02;
+
+/* ---------- conversión planta → mundo Three (centro de sala en origen) ---------- */
+const X=x=>x-W/2, Z=z=>L/2-z;
+
+/* ================= ESCENA ================= */
+const canvas=document.getElementById('c');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x1d2228);
+const camera=new THREE.PerspectiveCamera(40,1,0.05,100);
+
+scene.add(new THREE.HemisphereLight(0xffffff,0x445566,0.75));
+const sun=new THREE.DirectionalLight(0xffffff,0.75);
+sun.position.set(2.5,6,3.5);sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-3,right:3,top:3,bottom:-3,near:1,far:15});
+scene.add(sun);
+
+const M=(c,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.7,metalness:.05},o));
+const mat={
+  floor:M(0xb9bcbf,{roughness:.55,metalness:.35}),
+  wall:M(0x7e858c,{side:THREE.FrontSide,roughness:.9}),
+  cab:M(0xd3d8dd),cabDark:M(0x3a4048),vent:M(0xc9b99a),
+  white:M(0xeef0f2,{roughness:.5}),blue:M(0x1e7fd6,{roughness:.45}),black:M(0x1b1e22),
+  steel:M(0xaab2ba,{metalness:.7,roughness:.35}),yellow:M(0xf2c21b),
+  door:M(0xe3e5e8),swing:new THREE.MeshBasicMaterial({color:0xf2b233,transparent:true,opacity:.28,side:THREE.DoubleSide,depthWrite:false}),
+  swingLine:new THREE.LineBasicMaterial({color:0xf2b233}),
+  duct:M(0x36c27a,{roughness:.4}),
+  ghost:new THREE.MeshBasicMaterial({color:0x9aa7b4,transparent:true,opacity:.22,depthWrite:false}),
+  ghostLine:new THREE.LineBasicMaterial({color:0xc8d2dc,transparent:true,opacity:.7}),
+  red:new THREE.MeshBasicMaterial({color:0xe0443e,transparent:true,opacity:.55,depthWrite:false})
+};
+
+function box(w,h,d,m,x,y,z,parent){const g=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);g.position.set(x,y,z);g.castShadow=g.receiveShadow=true;(parent||scene).add(g);return g;}
+function cyl(rt,rb,h,m,seg,parent){const g=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg||48),m);g.castShadow=g.receiveShadow=true;(parent||scene).add(g);return g;}
+
+/* ---------- textura piso “plancha diamantada” ---------- */
+(function(){
+  const cv=document.createElement('canvas');cv.width=cv.height=128;const c=cv.getContext('2d');
+  c.fillStyle='#b7babd';c.fillRect(0,0,128,128);
+  c.strokeStyle='#8e9296';c.lineWidth=3;c.lineCap='round';
+  for(let i=0;i<4;i++)for(let j=0;j<4;j++){const x=i*32+(j%2?16:0),y=j*32;c.beginPath();
+    if((i+j)%2){c.moveTo(x+6,y+8);c.lineTo(x+22,y+24);}else{c.moveTo(x+22,y+8);c.lineTo(x+6,y+24);}c.stroke();}
+  const t=new THREE.CanvasTexture(cv);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(W*6,L*6);
+  mat.floor.map=t;
+})();
+
+/* ================= SALA ================= */
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(W,L),mat.floor);
+floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
+
+const walls=new THREE.Group();scene.add(walls);
+// planos con normal hacia adentro: desde afuera se ocultan solos (corte automático)
+function wallPlane(w,h,x,y,z,ry){const p=new THREE.Mesh(new THREE.PlaneGeometry(w,h),mat.wall);p.position.set(x,y,z);p.rotation.y=ry;p.receiveShadow=true;walls.add(p);return p;}
+wallPlane(L,H,X(0),H/2,0,Math.PI/2);          // muro HAS
+wallPlane(L,H,X(W),H/2,0,-Math.PI/2);         // muro AGS / puerta interior
+wallPlane(W,H,0,H/2,Z(L),0);                  // muro fondo
+wallPlane(W,H,0,H/2,Z(0),Math.PI);            // muro frontal
+// bordes superiores de muros (siempre visibles)
+const edge=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(W,H,L)),new THREE.LineBasicMaterial({color:0x5d6873}));
+edge.position.y=H/2;scene.add(edge);
+// zócalo de muros (visible desde arriba)
+const curbM=M(0x59626b);
+box(0.04,0.06,L,curbM,X(0)-0.02,0.03,0);box(0.04,0.06,L,curbM,X(W)+0.02,0.03,0);
+box(W+0.08,0.06,0.04,curbM,0,0.03,Z(L)-0.02);
+box(MDOOR.x0+0.04,0.06,0.04,curbM,X(MDOOR.x0/2)-0.02,0.03,Z(0)+0.02);
+box(W-MDOOR.x1+0.04,0.06,0.04,curbM,X((MDOOR.x1+W)/2)+0.02,0.03,Z(0)+0.02);
+box(0.04,0.06,IDOOR.z1-IDOOR.z0,M(0x2a2f35),X(W)+0.02,0.031,Z((IDOOR.z0+IDOOR.z1)/2));
+
+/* ================= TABLERO HAS ================= */
+const has=new THREE.Group();scene.add(has);
+box(HAS.x1-HAS.x0,HAS.h,HAS.z1-HAS.z0,mat.cab,X(0.30),HAS.h/2,Z((HAS.z0+HAS.z1)/2),has);
+box(HAS.x1+0.005,0.10,HAS.z1-HAS.z0,mat.cabDark,X(0.30),0.05,Z((HAS.z0+HAS.z1)/2),has);
+const dw=(HAS.z1-HAS.z0)/HAS.doors;
+for(let i=0;i<HAS.doors;i++){
+  const zc=HAS.z0+dw*(i+.5);
+  box(0.006,HAS.h-0.16,dw-0.012,M(0xdfe3e7),X(HAS.x1)+0.003,HAS.h/2+0.04,Z(zc),has);
+  box(0.012,0.32,0.22,mat.vent,X(HAS.x1)+0.006,1.70,Z(zc),has);
+  box(0.012,0.28,0.20,mat.vent,X(HAS.x1)+0.006,0.35,Z(zc),has);
+  if(i===0){box(0.014,0.26,0.32,mat.black,X(HAS.x1)+0.008,1.35,Z(zc),has);box(0.018,0.07,0.07,mat.yellow,X(HAS.x1)+0.01,0.95,Z(zc),has);}
+  if(i===1){box(0.014,0.14,0.12,mat.black,X(HAS.x1)+0.008,1.40,Z(zc),has);}
+}
+
+/* ================= TABLERO AGS ================= */
+const ags=new THREE.Group();scene.add(ags);
+box(AGS.x1-AGS.x0,AGS.h,AGS.z1-AGS.z0,mat.cab,X((AGS.x0+AGS.x1)/2),AGS.h/2,Z((AGS.z0+AGS.z1)/2),ags);
+box(0.006,AGS.h-0.1,AGS.z1-AGS.z0-0.02,M(0xdfe3e7),X(AGS.x0)-0.003,AGS.h/2,Z((AGS.z0+AGS.z1)/2),ags);
+box(0.02,0.05,0.10,mat.yellow,X(AGS.x0)-0.01,0.95,Z(AGS.z0+0.08),ags);
+
+/* ================= PUERTAS ================= */
+// puerta interior (sala motor) – hoja entreabierta 25°
+const idoor=new THREE.Group();idoor.position.set(X(W),0,Z(IDOOR.hinge[1]));scene.add(idoor);
+box(0.04,IDOOR.h,IDOOR.w,mat.door,-0.02,IDOOR.h/2,IDOOR.w/2,idoor);
+box(0.06,0.02,0.12,mat.black,-0.06,1.05,IDOOR.w-0.08,idoor);
+idoor.rotation.y=-THREE.MathUtils.degToRad(25);
+// cartel de seguridad
+box(0.005,0.7,0.5,M(0xffffff),-0.045,1.55,IDOOR.w/2,idoor);
+// puerta principal – abre hacia afuera (hoja abierta 70° hacia el exterior)
+const mdoor=new THREE.Group();mdoor.position.set(X(MDOOR.x0),0,Z(0));scene.add(mdoor);
+box(MDOOR.x1-MDOOR.x0,2.0,0.04,M(0xe0b43c),(MDOOR.x1-MDOOR.x0)/2,1.0,0.02,mdoor);
+mdoor.rotation.y=-THREE.MathUtils.degToRad(70);
+// pulsador de emergencia sobre muro exterior (referencia)
+box(0.12,0.16,0.04,M(0xe0b43c),X(MDOOR.x1+0.25),1.4,Z(0)+0.05);
+
+/* ---------- barridos de puertas ---------- */
+const swings=new THREE.Group();scene.add(swings);
+function sector(cx,cz,r,a0,a1,matF){matF=matF||mat.swing; // en planta: ángulos medidos en mundo (x,z Three)
+  const s=new THREE.Shape();s.moveTo(0,0);
+  const n=40;for(let i=0;i<=n;i++){const a=a0+(a1-a0)*i/n;s.lineTo(Math.cos(a)*r,Math.sin(a)*r);}s.lineTo(0,0);
+  const g=new THREE.ShapeGeometry(s);
+  const m=new THREE.Mesh(g,matF);m.rotation.x=Math.PI/2;m.position.set(cx,0.012,cz);swings.add(m);
+  const pts=[];for(let i=0;i<=n;i++){const a=a0+(a1-a0)*i/n;pts.push(new THREE.Vector3(Math.cos(a)*r,0,Math.sin(a)*r));}
+  const ln=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),mat.swingLine);ln.position.set(cx,0.014,cz);swings.add(ln);
+  return m;
+}
+// rotation.x = +90° → shape (x,y) → mundo (x, z=+y)
+// puerta interior: bisagra (W,2.37), hoja cerrada hacia -z planta (= +Z mundo), abierta hacia -x
+sector(X(W),Z(IDOOR.hinge[1]),IDOOR.w,Math.PI/2,Math.PI);
+// puertas HAS (bisagra lado frente de cada hoja, abren 90° hacia el pasillo)
+const hasSwings=[];
+for(let i=0;i<HAS.doors;i++){const zh=HAS.z0+dw*i;hasSwings.push(sector(X(HAS.x1),Z(zh),dw,-Math.PI/2,0,mat.swing.clone()));}
+// AGS (bisagra lado frente)
+sector(X(AGS.x0),Z(AGS.z0),AGS.z1-AGS.z0,-Math.PI/2,-Math.PI);
+// puerta principal hacia afuera
+sector(X(MDOOR.x0),Z(0),MDOOR.x1-MDOOR.x0,0,Math.PI/2);
+
+/* ================= FILTRO ISUVENT ================= */
+function buildFilter(ghost){
+  const g=new THREE.Group();
+  const mW=ghost?mat.ghost:mat.white, mB=ghost?mat.ghost:mat.blue, mK=ghost?mat.ghost:mat.black, mS=ghost?mat.ghost:mat.steel;
+  const add=(mesh,y)=>{mesh.position.y=y;g.add(mesh);if(ghost){mesh.castShadow=false;}return mesh;};
+  // patas/aletas de base
+  for(let k=0;k<4;k++){const f=new THREE.Mesh(new THREE.BoxGeometry(0.16,0.12,0.04),mW);const a=Math.PI/4+k*Math.PI/2;
+    f.position.set(Math.cos(a)*0.31,0.06,Math.sin(a)*0.31);f.rotation.y=-a;f.castShadow=!ghost;g.add(f);}
+  add(cyl(0.31,0.31,0.10,mW,48,g),0.05);          // zócalo
+  add(cyl(0.30,0.30,1.00,mW,48,g),0.60);          // cuerpo lecho profundo
+  add(cyl(0.34,0.34,0.05,mB,48,g),1.125);         // brida inferior azul
+  add(cyl(0.29,0.29,0.42,mB,48,g),1.36);          // cuerpo superior (ventilador)
+  add(cyl(0.33,0.33,0.03,mB,48,g),1.585);         // brida tapa
+  const dome=new THREE.Mesh(new THREE.SphereGeometry(0.29,40,20,0,Math.PI*2,0,Math.PI/2),mB);dome.scale.y=0.70;dome.position.y=1.60;dome.castShadow=!ghost;g.add(dome);
+  // caja placa de datos (frente, +Z local) → Ø 0,70 m
+  const plate=new THREE.Mesh(new THREE.BoxGeometry(0.46,0.30,0.12),mB);plate.position.set(0,1.29,0.34);plate.castShadow=!ghost;g.add(plate);
+  if(!ghost){const np=new THREE.Mesh(new THREE.BoxGeometry(0.12,0.08,0.005),mat.black);np.position.set(0,1.30,0.403);g.add(np);
+    const lab=new THREE.Mesh(new THREE.BoxGeometry(0.30,0.18,0.005),M(0xffffff));lab.position.set(0,1.40,0);g.add(lab);
+    lab.position.set(0,1.45,0);lab.visible=false;}
+  // tapa de inspección inferior (frente)
+  const insp=new THREE.Mesh(new THREE.BoxGeometry(0.22,0.20,0.02),mW);insp.position.set(0,0.30,0.30);g.add(insp);
+  // boquilla superior 20 cm (hacia −X local, izquierda)
+  const nz=new THREE.Group();nz.position.set(-0.30,1.32,0);g.add(nz);
+  const n1=new THREE.Mesh(new THREE.CylinderGeometry(0.055,0.055,0.06,24),mK);n1.rotation.z=Math.PI/2;n1.position.x=-0.03;nz.add(n1);
+  const n2=new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.05,0.14,24),mB);n2.rotation.z=Math.PI/2;n2.position.x=-0.13;nz.add(n2);
+  // cañerías inferiores 15 cm (izquierda y derecha)
+  for(const s of [-1,1]){const p=new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.035,0.15,20),mB);p.rotation.z=Math.PI/2;p.position.set(s*0.375,0.09,0);g.add(p);
+    const u=new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.045,0.04,20),mK);u.rotation.z=Math.PI/2;u.position.set(s*0.43,0.09,0);g.add(u);}
+  // enchufe lateral derecho
+  const plug=new THREE.Mesh(new THREE.BoxGeometry(0.07,0.10,0.07),ghost?mat.ghost:M(0xf4f4f4));plug.position.set(0.34,1.32,0.0);g.add(plug);
+  if(ghost){ // contorno
+    const ring=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(Array.from({length:64},(_,i)=>new THREE.Vector3(Math.cos(i/64*Math.PI*2)*0.3,0.02,Math.sin(i/64*Math.PI*2)*0.3))),mat.ghostLine);g.add(ring);
+  }
+  g.traverse(o=>{if(o.isMesh&&!ghost){o.castShadow=true;o.receiveShadow=true;}});
+  scene.add(g);return g;
+}
+const filter=buildFilter(false);
+const ghost=buildFilter(true);
+
+/* ---------- puntos de control en planta (local r=+x der., f=+frente) ---------- */
+function localPts(){
+  const P=[];
+  for(let k=0;k<48;k++){const a=k/48*Math.PI*2;P.push({n:'cuerpo',r:0.30*Math.cos(a),f:0.30*Math.sin(a)});}
+  for(const r of [-0.23,0,0.23])P.push({n:'caja placa',r,f:0.40});
+  for(const d of [0.34,0.42,0.50])for(const w of [-0.055,0.055])P.push({n:'boquilla superior',r:-d,f:w});
+  for(const s of [-1,1])for(const w of [-0.045,0.045])P.push({n:'cañería inferior',r:s*0.45,f:w});
+  P.push({n:'enchufe',r:0.375,f:0});
+  return P;
+}
+const LP=localPts();
+function worldPts(cx,cz,rotDeg){ // devuelve puntos en planta (x,z)
+  const t=THREE.MathUtils.degToRad(rotDeg),c=Math.cos(t),s=Math.sin(t);
+  return LP.map(p=>({n:p.n,x:cx+p.r*c+p.f*s,z:cz-p.f*c+p.r*s}));
+}
+function check(cx,cz,rot){
+  const P=worldPts(cx,cz,rot);const issues=new Map();const bad=[];
+  const [hx,hz]=IDOOR.hinge;
+  for(const p of P){
+    let why=null;
+    if(p.x<GAP||p.x>W-GAP||p.z<GAP||p.z>L-GAP)why='muro';
+    else if(p.x<HAS.x1+GAP&&p.z>HAS.z0-GAP&&p.z<HAS.z1+GAP)why='tablero HAS';
+    else if(p.x>AGS.x0-GAP&&p.z>AGS.z0-GAP&&p.z<AGS.z1+GAP)why='tablero AGS';
+    else if(p.z<=hz+GAP&&p.x<=W&&Math.hypot(p.x-hx,p.z-hz)<IDOOR.w+GAP)why='barrido puerta interior';
+    else if(p.x<AGS.x0&&p.z>AGS.z0-GAP&&p.z<AGS.z1&&Math.hypot(p.x-AGS.x0,p.z-AGS.z0)<(AGS.z1-AGS.z0)+GAP)why='barrido puerta AGS';
+    else if(p.z<0.90&&p.x>MDOOR.x0-0.05&&p.x<MDOOR.x1+0.05)why='acceso puerta principal';
+    if(why){issues.set(why+' ('+p.n+')',1);bad.push(p);}
+  }
+  // apertura máx. de cada puerta HAS (bisagra lado frente)
+  const hasMax=[];
+  for(let i=0;i<HAS.doors;i++){
+    const zh=HAS.z0+dw*i;let mx=90;
+    outer:for(let a=1;a<=90;a++){const ar=a*Math.PI/180;
+      for(let k=0;k<=24;k++){const t=dw*k/24;const x=HAS.x1+t*Math.sin(ar),z=zh+t*Math.cos(ar);
+        for(const p of P){if(Math.hypot(x-p.x,z-p.z)<0.02){mx=a-1;break outer;}}}}
+    hasMax.push(mx);
+  }
+  const zmin=Math.min(...P.map(p=>p.z)),xmin=Math.min(...P.map(p=>p.x)),xmax=Math.max(...P.map(p=>p.x)),zmax=Math.max(...P.map(p=>p.z));
+  // pasillo libre entre filtro y AGS/puerta interior a la altura del filtro
+  return {issues:[...issues.keys()],bad,hasMax,zmin,zmax,xmin,xmax,P};
+}
+
+
+/* ---------- marcadores de interferencia ---------- */
+const redG=new THREE.Group();scene.add(redG);
+const redGeo=new THREE.CylinderGeometry(0.035,0.035,0.02,12);
+
+/* ---------- ductos de presurización (referencial) ---------- */
+const ducts=new THREE.Group();scene.add(ducts);
+function tube(points,r){
+  const curve=new THREE.CatmullRomCurve3(points,false,'catmullrom',0.02);
+  const m=new THREE.Mesh(new THREE.TubeGeometry(curve,120,r,14,false),mat.duct);m.castShadow=true;ducts.add(m);return m;
+}
+function rebuildDucts(cx,cz,rot){
+  while(ducts.children.length){const c=ducts.children.pop();c.geometry.dispose();}
+  const t=THREE.MathUtils.degToRad(rot),c=Math.cos(t),s=Math.sin(t);
+  const tip={x:cx-0.50*c,z:cz-0.50*s}; // boquilla
+  const V=(x,y,z)=>new THREE.Vector3(X(x),y,Z(z));
+  // Ramal HAS: desde boquilla al techo del HAS (puerta 4) y a lo largo del techo del HAS
+  const yN=1.32, yTop=2.12;
+  tube([V(tip.x,yN,tip.z),V(tip.x-0.03,yN+0.15,tip.z),V(Math.max(tip.x-0.05,0.45),yTop-0.05,tip.z),V(0.42,yTop,Math.min(tip.z,2.30)),V(0.35,yTop,1.30),V(0.35,yTop,0.40)],0.04);
+  for(const zz of [2.15,1.55,0.95,0.40]){tube([V(0.35,yTop,zz),V(0.35,HAS.h+0.01,zz)],0.03);} // bajadas a cada cuerpo HAS
+  // Ramal AGS: derivación en T, sube a bandeja, recorre muro fondo y muro derecho sobre la puerta interior, baja al techo AGS
+  const yR=2.22;
+  tube([V(0.45,yTop,Math.min(tip.z,2.30)),V(0.70,yR,2.55),V(1.60,yR,2.58),V(2.12,yR,2.55),V(2.16,yR,1.80),V(2.14,yR,1.05),V(2.12,1.75,0.60),V(2.12,AGS.h+0.01,0.55)],0.035);
+}
+/* ================= ETIQUETAS ================= */
+const labels=new THREE.Group();scene.add(labels);
+function makeLabel(text,opt={}){
+  const fs=opt.size||44,pad=14;const cv=document.createElement('canvas');const c=cv.getContext('2d');
+  c.font=`600 ${fs}px system-ui,Segoe UI,Roboto,sans-serif`;const lines=text.split('\n');
+  const w=Math.max(...lines.map(l=>c.measureText(l).width))+pad*2,h=lines.length*fs*1.2+pad*2;
+  cv.width=Math.ceil(w);cv.height=Math.ceil(h);
+  c.font=`600 ${fs}px system-ui,Segoe UI,Roboto,sans-serif`;
+  c.fillStyle=opt.bg||'rgba(18,22,28,.82)';const r=12;c.beginPath();c.moveTo(r,0);c.arcTo(w,0,w,h,r);c.arcTo(w,h,0,h,r);c.arcTo(0,h,0,0,r);c.arcTo(0,0,w,0,r);c.fill();
+  c.fillStyle=opt.color||'#fff';c.textBaseline='top';lines.forEach((l,i)=>c.fillText(l,pad,pad+i*fs*1.2));
+  const tex=new THREE.CanvasTexture(cv);tex.anisotropy=4;
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,depthTest:false,transparent:true}));
+  const k=(opt.scale||0.0015);sp.scale.set(cv.width*k,cv.height*k,1);sp.renderOrder=10;return sp;
+}
+function L3(text,x,y,z,opt){const s=makeLabel(text,opt);s.position.set(X(x),y,Z(z));labels.add(s);return s;}
+L3('TABLERO HAS\n4 puertas × 0,60 m',0.30,2.25,1.30);
+L3('TABLERO AGS\n0,80 × 0,37 × 1,40 m',2.10,1.65,0.55);
+L3('Puerta interior\n0,87 × 2,0 m',2.05,2.25,2.00,{size:38});
+L3('Puerta principal\n(abre hacia afuera)',1.10,1.0,-0.55,{size:38});
+L3('Muro fondo',1.15,2.65,2.70,{size:34,color:'#b8c4d0'});
+const filterLabel=makeLabel('FILTRO ISUVENT\nISU-PTE-LP/60 · 450 m³/h',{bg:'rgba(30,127,214,.9)'});labels.add(filterLabel);
+const ghostLabel=makeLabel('posición actual (aprox.)',{size:34,color:'#dfe6ec'});labels.add(ghostLabel);
+
+/* ---------- cotas dinámicas ---------- */
+const dims=new THREE.Group();labels.add(dims);
+const dimMat=new THREE.LineBasicMaterial({color:0x7fd3ff,depthTest:false});
+function dimLine(x0,z0,x1,z1,text,y){
+  y=y||0.03;const a=new THREE.Vector3(X(x0),y,Z(z0)),b=new THREE.Vector3(X(x1),y,Z(z1));
+  const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints([a,b]),dimMat);l.renderOrder=9;dims.add(l);
+  const d=new THREE.Vector3().subVectors(b,a).normalize(),n=new THREE.Vector3(-d.z,0,d.x).multiplyScalar(0.04);
+  for(const p of [a,b]){const t=new THREE.Line(new THREE.BufferGeometry().setFromPoints([p.clone().add(n),p.clone().sub(n)]),dimMat);t.renderOrder=9;dims.add(t);}
+  const s=makeLabel(text,{size:32,color:'#7fd3ff',scale:0.0014});s.position.copy(a.clone().add(b).multiplyScalar(.5));s.position.y+=0.06;dims.add(s);
+}
+function rebuildDims(r){
+  while(dims.children.length){const c=dims.children.pop();if(c.material&&c.material.map)c.material.map.dispose();if(c.geometry)c.geometry.dispose();}
+  const f=v=>v.toFixed(2).replace('.',',')+' m';
+  // fijas
+  dimLine(HAS.x1,0.05,W,0.05,'pasillo '+f(W-HAS.x1));
+  dimLine(W-0.03,AGS.z1,W-0.03,IDOOR.z0,f(IDOOR.z0-AGS.z1));
+  // filtro: huella en planta
+  dimLine(r.xmin,r.zmin-0.08,r.xmax,r.zmin-0.08,'huella '+f(r.xmax-r.xmin));
+  dimLine(r.xmax+0.08,r.zmin,r.xmax+0.08,L,'ocupa '+f(L-r.zmin)+' desde fondo');
+}
+
+/* ================= ESTADO / UI ================= */
+const $=id=>document.getElementById(id);
+const st={x:PROP.x,z:PROP.z,rot:PROP.rot};
+function place(g,x,z,rot){g.position.set(X(x),0,Z(z));g.rotation.y=THREE.MathUtils.degToRad(rot);}
+place(ghost,CUR.x,CUR.z,CUR.rot);ghostLabel.position.set(X(CUR.x)-0.25,1.95,Z(CUR.z)+0.35);
+
+function update(){
+  place(filter,st.x,st.z,st.rot);
+  filterLabel.position.set(X(st.x),2.05,Z(st.z));
+  $('sx').value=st.x;$('sz').value=st.z;$('sr').value=st.rot;
+  $('ox').textContent=st.x.toFixed(2)+' m';$('oz').textContent=st.z.toFixed(2)+' m';$('or').textContent=st.rot+'°';
+  const r=check(st.x,st.z,st.rot);
+  while(redG.children.length)redG.children.pop();
+  r.bad.forEach(p=>{const m=new THREE.Mesh(redGeo,mat.red);m.position.set(X(p.x),0.03,Z(p.z));redG.add(m);});
+  hasSwings.forEach((m,i)=>{m.material.color.set(r.hasMax[i]<90?0xe0443e:0xf2b233);m.material.opacity=r.hasMax[i]<90?.40:.28;});
+  const s=$('status');
+  const limited=r.hasMax.map((a,i)=>a<90?`HAS puerta ${i+1}: abre máx. ${a}°`:null).filter(Boolean);
+  if(r.issues.length){s.className='err';s.innerHTML='Interferencia:<br>'+r.issues.join('<br>');}
+  else if(limited.length){s.className='warn';s.innerHTML='Sin choques con muros, tableros ni puerta interior.<br>⚠ '+limited.join('<br>⚠ ')+'<br><small style="color:#ffe9a8">(supuesto: bisagra lado frente)</small>';}
+  else{s.className='ok';s.textContent='Sin interferencias: todas las puertas abren 90°.';}
+  const area=(r.xmax-r.xmin)*(r.zmax-r.zmin);
+  $('metrics').innerHTML=`Huella en planta: <b>${(r.xmax-r.xmin).toFixed(2)} × ${(r.zmax-r.zmin).toFixed(2)} m</b> (${area.toFixed(2)} m²)<br>`+
+    `Avance desde muro fondo: <b>${(L-r.zmin).toFixed(2)} m</b><br>`+
+    `Pasillo libre frente al HAS (a la altura del filtro): <b>${Math.max(0,W-(r.xmax)).toFixed(2)} m</b> a la derecha del filtro`;
+  rebuildDucts(st.x,st.z,st.rot);rebuildDims(r);
+}
+const bind=(id,k,num)=>$(id).addEventListener('input',e=>{st[k]=num(e.target.value);update();});
+bind('sx','x',parseFloat);bind('sz','z',parseFloat);bind('sr','rot',v=>parseInt(v,10));
+$('bProp').onclick=()=>{Object.assign(st,PROP);update();};
+$('bCur').onclick=()=>{Object.assign(st,CUR);update();};
+$('cSwing').onchange=e=>{swings.visible=e.target.checked;};
+$('cDuct').onchange=e=>{ducts.visible=e.target.checked;};
+$('cGhost').onchange=e=>{ghost.visible=ghostLabel.visible=e.target.checked;};
+$('cLabels').onchange=e=>{labels.visible=e.target.checked;};
+$('cWalls').onchange=e=>{walls.visible=e.target.checked;};
+
+/* ================= CONTROLES ÓRBITA (propios, sin complementos) ================= */
+const target=new THREE.Vector3(0,0.6,0);
+const sph={r:6.2,theta:0,phi:0.02};
+let anim=null;
+function applyCam(){
+  sph.phi=Math.max(0.001,Math.min(Math.PI/2-0.02,sph.phi));sph.r=Math.max(1.2,Math.min(16,sph.r));
+  const sp=Math.sin(sph.phi);
+  camera.position.set(target.x+sph.r*sp*Math.sin(sph.theta),target.y+sph.r*Math.cos(sph.phi),target.z+sph.r*sp*Math.cos(sph.theta));
+  camera.up.set(0,1,0);if(sph.phi<0.01)camera.up.set(-Math.sin(sph.theta),0,-Math.cos(sph.theta));
+  camera.lookAt(target);
+}
+function goTo(r,theta,phi,tg){const s={r:sph.r,theta:sph.theta,phi:sph.phi,t:target.clone()};const t0=performance.now();
+  let dt=theta-s.theta;dt=Math.atan2(Math.sin(dt),Math.cos(dt));
+  anim=now=>{let k=Math.min(1,(now-t0)/650);k=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
+    sph.r=s.r+(r-s.r)*k;sph.theta=s.theta+dt*k;sph.phi=s.phi+(phi-s.phi)*k;target.lerpVectors(s.t,tg,k);if(k>=1)anim=null;};}
+$('vTop').onclick=()=>goTo(6.2,0,0.02,new THREE.Vector3(0,0.6,0));
+$('vIso').onclick=()=>goTo(5.6,0.8,0.95,new THREE.Vector3(0,0.8,0));
+$('vDoor').onclick=()=>goTo(4.2,0.15,1.12,new THREE.Vector3(0,1.0,0));
+
+let drag=null;
+canvas.addEventListener('contextmenu',e=>e.preventDefault());
+canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,pan:e.button===2||e.button===1||e.shiftKey};anim=null;});
+canvas.addEventListener('pointermove',e=>{
+  if(!drag||touches.size>1)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;
+  if(drag.pan)pan(dx,dy);else{sph.theta-=dx*0.006;sph.phi-=dy*0.006;}
+});
+canvas.addEventListener('pointerup',()=>drag=null);
+canvas.addEventListener('pointercancel',()=>drag=null);
+canvas.addEventListener('wheel',e=>{e.preventDefault();anim=null;sph.r*=Math.exp(e.deltaY*0.0012);},{passive:false});
+function pan(dx,dy){
+  const k=sph.r*0.0016;const right=new THREE.Vector3().setFromMatrixColumn(camera.matrix,0);
+  const up=new THREE.Vector3().setFromMatrixColumn(camera.matrix,1);
+  target.addScaledVector(right,-dx*k).addScaledVector(up,dy*k);
+  target.x=Math.max(-3,Math.min(3,target.x));target.z=Math.max(-3,Math.min(3,target.z));target.y=Math.max(0,Math.min(2.5,target.y));
+}
+// táctil: 2 dedos = pinza + desplazamiento
+const touches=new Map();let pinch=null;
+canvas.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'){touches.set(e.pointerId,{x:e.clientX,y:e.clientY});if(touches.size===2)pinch=pinchState();}});
+canvas.addEventListener('pointermove',e=>{if(e.pointerType!=='touch'||!touches.has(e.pointerId))return;touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(touches.size===2&&pinch){const p=pinchState();sph.r*=pinch.d/p.d;pan(p.cx-pinch.cx,p.cy-pinch.cy);pinch=p;}});
+const endT=e=>{touches.delete(e.pointerId);if(touches.size<2)pinch=null;};
+canvas.addEventListener('pointerup',endT);canvas.addEventListener('pointercancel',endT);
+function pinchState(){const [a,b]=[...touches.values()];return{d:Math.hypot(a.x-b.x,a.y-b.y)||1,cx:(a.x+b.x)/2,cy:(a.y+b.y)/2};}
+canvas.style.touchAction='none';
+
+/* ================= LOOP ================= */
+function resize(){const w=window.innerWidth,h=window.innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
+window.addEventListener('resize',resize);resize();
+update();
+(function loop(now){requestAnimationFrame(loop);if(anim)anim(now);applyCam();renderer.render(scene,camera);})(performance.now());
+})();
+</script>
+</body>
+</html>
